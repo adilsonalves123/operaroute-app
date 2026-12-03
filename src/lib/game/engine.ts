@@ -1,5 +1,8 @@
 import fs from "fs";
 import path from "path";
+import os from "os";
+import { randomBytes } from "crypto";
+import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import type {
   GameCatalogItem,
   GameConfig,
@@ -9,9 +12,12 @@ import type {
   GameTransfer,
   SystemOnlineGame,
 } from "./types";
-import { randomBytes } from "crypto";
 
-const STORE_PATH = path.join(process.cwd(), ".data", "rubi-game-store.json");
+/** Em Vercel o FS do app é read-only — grava em /tmp + espelha no Supabase. */
+const STORE_PATH = process.env.VERCEL
+  ? path.join(os.tmpdir(), "rubi-game-store.json")
+  : path.join(process.cwd(), ".data", "rubi-game-store.json");
+const CLOUD_CONFIG_KEY = "rubi_game_root";
 const COVER = "/game/rubi-cover.jpg";
 
 function newPlayToken(): string {
@@ -180,38 +186,84 @@ function emptyRoot(): RootStore {
   return { tenants: {} };
 }
 
-function loadRoot(): RootStore {
+function normalizeRoot(parsed: unknown): RootStore {
+  if (!parsed || typeof parsed !== "object") return emptyRoot();
+  const raw = parsed as RootStore & Partial<Store>;
+  // Migração: arquivo antigo (store único) → tenant "legacy" isolado
+  if (!raw.tenants && raw.machines) {
+    return { tenants: { legacy: { ...(raw as unknown as Store) } } };
+  }
+  if (!raw.tenants || typeof raw.tenants !== "object") return emptyRoot();
+  return { tenants: raw.tenants };
+}
+
+function loadRootFromFile(): RootStore {
   try {
-    if (!fs.existsSync(STORE_PATH)) {
-      const fresh = emptyRoot();
-      saveRoot(fresh);
-      return fresh;
-    }
-    const parsed = JSON.parse(fs.readFileSync(STORE_PATH, "utf8")) as RootStore &
-      Partial<Store>;
-    // Migração: arquivo antigo (store único) → tenant "legacy" isolado
-    if (!parsed.tenants && parsed.machines) {
-      const migrated: RootStore = {
-        tenants: { legacy: { ...(parsed as unknown as Store) } },
-      };
-      saveRoot(migrated);
-      return migrated;
-    }
-    if (!parsed.tenants || typeof parsed.tenants !== "object") return emptyRoot();
-    return parsed;
+    if (!fs.existsSync(STORE_PATH)) return emptyRoot();
+    return normalizeRoot(JSON.parse(fs.readFileSync(STORE_PATH, "utf8")));
   } catch {
     return emptyRoot();
   }
 }
 
+/** Nunca lança — no Vercel falha de disco não pode derrubar a API (JSON vazio). */
+function saveRootToFile(next: RootStore) {
+  try {
+    fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
+    fs.writeFileSync(STORE_PATH, JSON.stringify(next, null, 2), "utf8");
+  } catch (err) {
+    console.error("[game] persistência local falhou", err);
+  }
+}
+
 function saveRoot(next: RootStore) {
-  fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
-  fs.writeFileSync(STORE_PATH, JSON.stringify(next, null, 2), "utf8");
+  root = next;
+  saveRootToFile(next);
 }
 
 function getRoot(): RootStore {
-  if (!root) root = loadRoot();
+  if (!root) root = loadRootFromFile();
   return root;
+}
+
+/** Hidrata memória a partir do Supabase (fonte da verdade em produção). */
+export async function hydrateGameStore(): Promise<void> {
+  if (isAdminConfigured()) {
+    try {
+      const admin = createAdminClient();
+      const { data, error } = await admin
+        .from("plataforma_config")
+        .select("valor")
+        .eq("chave", CLOUD_CONFIG_KEY)
+        .maybeSingle();
+      if (!error && data?.valor) {
+        root = normalizeRoot(data.valor);
+        saveRootToFile(root);
+        return;
+      }
+    } catch (err) {
+      console.error("[game] hydrate cloud falhou", err);
+    }
+  }
+  if (!root) root = loadRootFromFile();
+}
+
+/** Espelha o store no Supabase para sobreviver a cold start / multi-instância. */
+export async function flushGameStore(): Promise<void> {
+  const current = getRoot();
+  saveRootToFile(current);
+  if (!isAdminConfigured()) return;
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.from("plataforma_config").upsert({
+      chave: CLOUD_CONFIG_KEY,
+      valor: current,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) console.error("[game] flush cloud", error.message);
+  } catch (err) {
+    console.error("[game] flush cloud falhou", err);
+  }
 }
 
 function getStore(empresaId: string): Store {

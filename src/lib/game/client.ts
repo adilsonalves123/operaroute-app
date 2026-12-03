@@ -14,11 +14,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: "no-store",
   });
+  const text = await response.text();
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Game API ${response.status}: ${text}`);
+    throw new Error(`Game API ${response.status}: ${text || "sem corpo"}`);
   }
-  return response.json() as Promise<T>;
+  if (!text) {
+    throw new Error(`Game API ${response.status}: resposta vazia`);
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`Game API ${response.status}: JSON inválido`);
+  }
 }
 
 export function fetchGameState(): Promise<GameState> {

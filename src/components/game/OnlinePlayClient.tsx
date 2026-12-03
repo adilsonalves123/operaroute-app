@@ -20,11 +20,29 @@ export function OnlinePlayClient({ token }: { token: string }) {
   const [bet, setBet] = useState(10);
   const [flash, setFlash] = useState<string | null>(null);
 
+  const readJson = async (res: Response) => {
+    const text = await res.text();
+    if (!text) {
+      throw new Error(
+        res.ok ? "Resposta vazia do servidor" : `Erro ${res.status}`,
+      );
+    }
+    try {
+      return JSON.parse(text) as Record<string, unknown> & {
+        error?: string;
+        game?: PublicGame;
+      };
+    } catch {
+      throw new Error(`Resposta inválida (${res.status})`);
+    }
+  };
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/game/public/${token}`, { cache: "no-store" });
-      const json = await res.json();
+      const json = await readJson(res);
       if (!res.ok) throw new Error(json.error || "Link inválido");
+      if (!json.game) throw new Error("Jogo não encontrado");
       setGame(json.game);
       setError(null);
     } catch (err) {
@@ -45,8 +63,9 @@ export function OnlinePlayClient({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const json = await res.json();
+      const json = await readJson(res);
       if (!res.ok) throw new Error(json.error || "Falha");
+      if (!json.game) throw new Error("Resposta sem jogo");
       setGame({
         name: json.game.name,
         gameName: json.game.gameName,
