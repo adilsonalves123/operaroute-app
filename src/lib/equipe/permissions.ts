@@ -329,6 +329,7 @@ export function moduloDaRota(pathname: string): PermissaoModulo | null {
   if (p.startsWith("/analise")) return "analise";
   if (p.startsWith("/pontos")) return "pontos";
   if (p.startsWith("/equipamentos")) return "pontos";
+  if (p.startsWith("/game")) return "pontos";
   if (p.startsWith("/coletas")) return "coletas";
   if (p.startsWith("/campo-offline")) return "coletas";
   if (p.startsWith("/financeiro")) return "financeiro";

@@ -17,6 +17,7 @@ import {
   Wrench,
   Boxes,
   Gamepad2,
+  Joystick,
   LifeBuoy,
   Shield,
   Home,
@@ -45,6 +46,8 @@ export const APP_NAV_MAIN: AppNavItem[] = [
   { href: "/analise", label: "Análise", icon: LineChart, modulo: "analise" },
   { href: "/pontos", label: "Pontos", icon: MapPin, modulo: "pontos" },
   { href: "/equipamentos", label: "Máquinas", icon: Gamepad2, modulo: "pontos" },
+  // Módulo Rubi isolado (não altera coletas/billing). Reusa permissão de pontos.
+  { href: "/game", label: "Game", icon: Joystick, modulo: "pontos" },
   { href: "/coletas", label: "Coletas", icon: Package, modulo: "coletas" },
   { href: "/financeiro", label: "Financeiro", icon: Wallet, modulo: "financeiro" },
   { href: "/pendencias", label: "Pendências", icon: AlertTriangle, modulo: "pendencias" },

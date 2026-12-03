@@ -14,6 +14,9 @@ const publicRoutes = [
   "/c",
   "/r",
   "/downloads",
+  // Game online (link público /g/[token] + API)
+  "/g",
+  "/api/game/public",
 ];
 const authRoutes = ["/login", "/cadastro", "/esqueci-senha"];
 

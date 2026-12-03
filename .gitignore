@@ -43,3 +43,7 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Rubi Game module (isolado)
+.data/
+
