@@ -218,15 +218,18 @@ function getStore(empresaId: string): Store {
   const id = String(empresaId || "").trim();
   if (!id) throw new Error("empresa_id_required");
   const r = getRoot();
-  if (!r.tenants[id]) {
-    r.tenants[id] = defaultStore();
+  let tenant = r.tenants[id] as (Store & { systemOnline?: SystemOnlineGame | null }) | undefined;
+  if (!tenant) {
+    tenant = defaultStore();
+    r.tenants[id] = tenant;
     saveRoot(r);
+    return tenant;
   }
   // Tenants antigos sem o campo
-  if (!("systemOnline" in r.tenants[id])) {
-    r.tenants[id].systemOnline = null;
+  if (tenant.systemOnline === undefined) {
+    tenant.systemOnline = null;
   }
-  return r.tenants[id];
+  return tenant;
 }
 
 function persist(empresaId: string) {
