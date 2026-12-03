@@ -14,9 +14,10 @@ const publicRoutes = [
   "/c",
   "/r",
   "/downloads",
-  // Game online (link público /g/[token] + API)
+  // Game online (link público /g/[token] + API + build Rubi)
   "/g",
   "/api/game/public",
+  "/rubi",
 ];
 const authRoutes = ["/login", "/cadastro", "/esqueci-senha"];
 

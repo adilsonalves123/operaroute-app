@@ -437,8 +437,8 @@ function SystemOnlineCard({
               </h3>
             </div>
             <p className="mt-1 text-sm text-slate-400">
-              Não está vinculado a máquina. Tem leitura permanente própria
-              (Entrada/Saída definitivas).
+              Link para jogar o Rubi de verdade (não é o painel). Leituras
+              permanentes (E/S) ficam nesta operação.
             </p>
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-300">
               <span>E permanente {formatCredits(g.meters.entrada)}</span>
